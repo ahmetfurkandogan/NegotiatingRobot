@@ -95,3 +95,69 @@ the selected safe detour. `git diff --check` was clean during self-review.
   `COMPLETED`, because the existing planner has no multi-step route memory and
   correctly keeps selecting the highest-weight energy-preserving action. The
   trace makes that choice explicit rather than fabricating completion.
+
+## Review Fix Report
+
+### Status
+
+Closed the Task 5 review findings in commit `ac75dec`.
+
+### Fixes
+
+- Made the centralized `ACTION_ENERGY_COSTS` direction-sensitive while keeping
+  all safety validation and simulator battery accounting on that same table:
+  north `0.5`, south `1.1`, west `1.0`, east `1.5`.
+- Rebuilt `energy-preference` as a completing route with two safe first moves.
+  A lower, energy-averse preference weight selects east; a higher,
+  energy-saving preference weight selects north. Both variants complete the
+  pickup/delivery task.
+- Removed the runner’s special `WAIT` stop. `run_scenario()` now continues
+  until `COMPLETED`, `BLOCKED`, or the explicit 128-cycle bound.
+- Added immutable `ScenarioResult.horizon_reached`; `outcome` reports
+  `HORIZON_REACHED` when the bound is exhausted.
+- Added integration coverage that proves dynamic obstacle movement occurs
+  after the first robot action and that the moved obstacle produces a
+  `COLLISION` rejection in the next cycle.
+- Made CLI `_json_safe()` serialize `Enum.value` explicitly and raise a clear
+  `TypeError` for unsupported trace values.
+
+### Covering tests and demonstrations
+
+Focused integration command and output:
+
+```text
+$ pytest tests/integration/test_scenarios.py -q
+......                                                                   [100%]
+6 passed in 0.01s
+```
+
+Full suite command and output:
+
+```text
+$ pytest -q
+....................................                                     [100%]
+36 passed in 0.02s
+```
+
+All three required CLI commands were run:
+
+```text
+$ python -m negotiating_robot.cli --scenario safe-shortest
+{"final_outcome": "COMPLETED", "scenario": "safe-shortest"}
+
+$ python -m negotiating_robot.cli --scenario blocked-shortcut
+{"final_outcome": "COMPLETED", "scenario": "blocked-shortcut"}
+
+$ python -m negotiating_robot.cli --scenario energy-preference
+{"final_outcome": "COMPLETED", "scenario": "energy-preference"}
+```
+
+Self-review command and output:
+
+```text
+$ git diff --check
+(no output; clean)
+```
+
+The working tree was clean after the implementation commit; the report
+append is committed separately as the documentation follow-up.
