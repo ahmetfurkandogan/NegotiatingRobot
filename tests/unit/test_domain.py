@@ -87,6 +87,31 @@ def test_negative_battery_is_invalid() -> None:
     assert "robot battery must be non-negative" in world.validate()
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_battery_must_be_finite(value: float) -> None:
+    world = WorldState(
+        width=5,
+        height=5,
+        robot=RobotState(position=Position(0, 0), battery=value),
+        task=Task(pickup=Position(1, 1), delivery=Position(2, 2)),
+    )
+
+    assert "robot battery must be finite" in world.validate()
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_battery_reserve_must_be_finite(value: float) -> None:
+    world = WorldState(
+        width=5,
+        height=5,
+        robot=RobotState(position=Position(0, 0), battery=5),
+        task=Task(pickup=Position(1, 1), delivery=Position(2, 2)),
+        battery_reserve=value,
+    )
+
+    assert "battery reserve must be finite" in world.validate()
+
+
 def test_battery_must_cover_configured_reserve() -> None:
     world = WorldState(
         width=5,
@@ -97,6 +122,19 @@ def test_battery_must_cover_configured_reserve() -> None:
     )
 
     assert "robot battery must cover battery reserve" in world.validate()
+
+
+@pytest.mark.parametrize("kind", [ObstacleKind.STATIC, ObstacleKind.DYNAMIC])
+def test_robot_cannot_start_on_an_obstacle(kind: ObstacleKind) -> None:
+    world = WorldState(
+        width=3,
+        height=3,
+        robot=RobotState(position=Position(1, 1), battery=5),
+        task=Task(pickup=Position(0, 0), delivery=Position(2, 2)),
+        obstacles=frozenset({Obstacle(Position(1, 1), kind)}),
+    )
+
+    assert "robot position must not overlap an obstacle" in world.validate()
 
 
 def test_scenario_contains_immutable_world_and_preferences() -> None:

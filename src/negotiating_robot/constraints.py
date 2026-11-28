@@ -1,6 +1,7 @@
 """Candidate generation and hard safety validation for one planner step."""
 
 from dataclasses import dataclass
+from math import isfinite
 from types import MappingProxyType
 
 from .domain import Action, LoadState, ObstacleKind, Position, TaskState, WorldState
@@ -57,6 +58,12 @@ def generate_candidates(state: WorldState) -> tuple[Action, ...]:
 
 def validate_action(state: WorldState, action: Action) -> HardConstraintResult:
     """Validate hard constraints for one action; never compute an objective score."""
+    if any(obstacle.position == state.robot.position for obstacle in state.obstacles):
+        return HardConstraintResult(False, COLLISION)
+
+    if not isfinite(state.robot.battery) or not isfinite(state.battery_reserve):
+        return HardConstraintResult(False, INSUFFICIENT_ENERGY)
+
     if action in _MOVEMENT_ACTIONS:
         target = state.robot.position.move(action)
         if not _in_bounds(state, target):

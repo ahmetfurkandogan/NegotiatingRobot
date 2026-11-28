@@ -105,14 +105,17 @@ def advance_dynamic_obstacles(state: WorldState) -> WorldState:
         for obstacle in state.obstacles
         if obstacle.kind is ObstacleKind.STATIC
     }
-    occupied = static_positions | {state.robot.position}
     advanced: set[Obstacle] = set()
     dynamic = sorted(
         (obstacle for obstacle in state.obstacles if obstacle.is_dynamic),
         key=lambda obstacle: (obstacle.position.x, obstacle.position.y),
     )
+    remaining_dynamic_starts = {obstacle.position for obstacle in dynamic}
+    occupied = static_positions | {state.robot.position}
     for obstacle in dynamic:
         start = obstacle.position
+        remaining_dynamic_starts.remove(start)
+        reserved = occupied | remaining_dynamic_starts
         directions = tuple(
             _DIRECTIONS[
                 (state.seed + state.step + start.x * 3 + start.y * 5 + offset) % 4
@@ -125,7 +128,7 @@ def advance_dynamic_obstacles(state: WorldState) -> WorldState:
             if (
                 0 <= candidate.x < state.width
                 and 0 <= candidate.y < state.height
-                and candidate not in occupied
+                and candidate not in reserved
             ):
                 destination = candidate
                 break

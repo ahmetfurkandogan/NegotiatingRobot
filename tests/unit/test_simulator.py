@@ -88,6 +88,34 @@ def test_dynamic_obstacles_advance_deterministically_after_robot_action() -> Non
                for obstacle in moved.obstacles)
 
 
+def test_crowded_dynamic_obstacles_keep_distinct_destinations() -> None:
+    state = WorldState(
+        width=3,
+        height=3,
+        robot=RobotState(position=Position(0, 0), battery=20),
+        task=Task(Position(0, 2), Position(1, 2)),
+        seed=0,
+        obstacles=frozenset(
+            {
+                Obstacle(Position(0, 1), ObstacleKind.DYNAMIC),
+                Obstacle(Position(1, 1), ObstacleKind.DYNAMIC),
+                Obstacle(Position(2, 1), ObstacleKind.DYNAMIC),
+                Obstacle(Position(1, 0), ObstacleKind.STATIC),
+                Obstacle(Position(2, 0), ObstacleKind.STATIC),
+                Obstacle(Position(2, 2), ObstacleKind.STATIC),
+            }
+        ),
+    )
+
+    moved = advance_dynamic_obstacles(state)
+    dynamic_positions = {
+        obstacle.position for obstacle in moved.obstacles if obstacle.is_dynamic
+    }
+
+    assert len(dynamic_positions) == 3
+    assert dynamic_positions == {Position(0, 2), Position(1, 2), Position(1, 1)}
+
+
 def test_scenario_seed_propagates_to_initial_state_and_obstacle_transition() -> None:
     base_state = make_state()
     first = Scenario("first", base_state, seed=1)

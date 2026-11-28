@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 from enum import Enum
+from math import isfinite
 
 
 class Action(str, Enum):
@@ -128,11 +129,21 @@ class WorldState:
             errors.append("world width must be positive")
         if self.height <= 0:
             errors.append("world height must be positive")
-        if self.robot.battery < 0:
+        battery_is_finite = isfinite(self.robot.battery)
+        reserve_is_finite = isfinite(self.battery_reserve)
+        if not battery_is_finite:
+            errors.append("robot battery must be finite")
+        elif self.robot.battery < 0:
             errors.append("robot battery must be non-negative")
-        if self.battery_reserve < 0:
+        if not reserve_is_finite:
+            errors.append("battery reserve must be finite")
+        elif self.battery_reserve < 0:
             errors.append("battery reserve must be non-negative")
-        if self.robot.battery < self.battery_reserve:
+        if (
+            battery_is_finite
+            and reserve_is_finite
+            and self.robot.battery < self.battery_reserve
+        ):
             errors.append("robot battery must cover battery reserve")
         if self.time < 0:
             errors.append("world time must be non-negative")
@@ -146,6 +157,10 @@ class WorldState:
         for obstacle in self.obstacles:
             if not self._in_bounds(obstacle.position):
                 errors.append("obstacle position must be inside the world")
+        if any(
+            obstacle.position == self.robot.position for obstacle in self.obstacles
+        ):
+            errors.append("robot position must not overlap an obstacle")
         if self.task.deadline is not None and self.task.deadline < 0:
             errors.append("task deadline must be non-negative")
         return tuple(errors)

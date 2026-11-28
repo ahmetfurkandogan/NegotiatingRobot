@@ -10,11 +10,30 @@ from .constraints import (
     generate_candidates,
     validate_action,
 )
-from .domain import Action, ObjectiveWeights, PlannerStatus, TaskState, WorldState
+from .domain import (
+    Action,
+    ObjectiveWeights,
+    PlannerStatus,
+    Position,
+    TaskState,
+    WorldState,
+)
 
 
 OBJECTIVES = ("delivery", "time", "energy", "cost", "preference")
 _ENERGY_COST = ACTION_ENERGY_COSTS
+_MOVEMENT_COSTS = MappingProxyType(
+    {
+        Action.MOVE_NORTH: 1.0,
+        Action.MOVE_SOUTH: 1.0,
+        Action.MOVE_WEST: 1.0,
+        Action.MOVE_EAST: 1.0,
+        Action.WAIT: 0.0,
+        Action.PICKUP: 0.0,
+        Action.DELIVER: 0.0,
+    }
+)
+_NO_DEADLINE_DELAY_SENSITIVITY = 4.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,8 +152,8 @@ def _objective_scores(state: WorldState, action: Action) -> dict[str, float]:
     next_distance = _distance(next_position.x, next_position.y, target.x, target.y)
     delivery = 1.0 if action in (Action.PICKUP, Action.DELIVER) else float(next_distance < current_distance)
 
-    time = 1.0 if action is not Action.WAIT else 0.0
-    cost = energy
+    time = _time_score(state, action)
+    cost = 1.0 / (1.0 + _MOVEMENT_COSTS[action])
     return {
         "delivery": delivery,
         "time": time,
@@ -146,3 +165,70 @@ def _objective_scores(state: WorldState, action: Action) -> dict[str, float]:
 
 def _distance(x: int, y: int, target_x: int, target_y: int) -> int:
     return abs(x - target_x) + abs(y - target_y)
+
+
+def _time_score(state: WorldState, action: Action) -> float:
+    """Score projected delivery timing against the task deadline, when present."""
+    next_position = state.robot.position.move(action)
+    next_task_state = state.task.state
+    if action is Action.PICKUP:
+        next_task_state = TaskState.PICKED_UP
+    elif action is Action.DELIVER:
+        next_task_state = TaskState.DELIVERED
+
+    remaining_actions = _remaining_delivery_actions(
+        state, next_position, next_task_state
+    )
+    projected_delivery_time = state.time + 1 + remaining_actions
+    if state.task.deadline is None:
+        earliest_delivery_time = state.time + _remaining_delivery_actions(
+            state, state.robot.position, state.task.state
+        )
+        additional_delay = max(0, projected_delivery_time - earliest_delivery_time)
+        return 1.0 / (
+            1.0 + _NO_DEADLINE_DELAY_SENSITIVITY * additional_delay
+        )
+
+    remaining_time = projected_delivery_time - state.time
+    deadline_window = max(
+        1,
+        state.task.deadline - state.time,
+        remaining_time,
+    )
+    score = 0.5 + (
+        state.task.deadline - projected_delivery_time
+    ) / (2.0 * deadline_window)
+    return min(1.0, max(0.0, score))
+
+
+def _remaining_delivery_actions(
+    state: WorldState, position: Position, task_state: TaskState
+) -> int:
+    if task_state is TaskState.DELIVERED:
+        return 0
+    if task_state is TaskState.PICKED_UP:
+        return (
+            _distance(
+                position.x,
+                position.y,
+                state.task.delivery.x,
+                state.task.delivery.y,
+            )
+            + 1
+        )
+    return (
+        _distance(
+            position.x,
+            position.y,
+            state.task.pickup.x,
+            state.task.pickup.y,
+        )
+        + 1
+        + _distance(
+            state.task.pickup.x,
+            state.task.pickup.y,
+            state.task.delivery.x,
+            state.task.delivery.y,
+        )
+        + 1
+    )

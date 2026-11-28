@@ -40,6 +40,50 @@ def test_safe_action_exposes_normalized_objective_contributions() -> None:
     assert evaluation.total_score == sum(evaluation.objective_scores.values())
 
 
+def test_deadline_time_score_rewards_earlier_delivery_and_reflects_pressure() -> None:
+    state = make_state(
+        task=Task(Position(0, 0), Position(2, 2), deadline=10),
+        time=0,
+    )
+    north = score_action(state, Action.MOVE_NORTH, ObjectiveWeights())
+    wait = score_action(state, Action.WAIT, ObjectiveWeights())
+    away = score_action(state, Action.MOVE_SOUTH, ObjectiveWeights())
+    later_deadline = score_action(
+        replace(state, task=replace(state.task, deadline=100)),
+        Action.MOVE_NORTH,
+        ObjectiveWeights(),
+    )
+    later_now = score_action(
+        replace(state, time=5), Action.MOVE_NORTH, ObjectiveWeights()
+    )
+
+    assert 0.0 <= north.objective_scores["time"] <= 1.0
+    assert north.objective_scores["time"] > wait.objective_scores["time"]
+    assert wait.objective_scores["time"] > away.objective_scores["time"]
+    assert later_deadline.objective_scores["time"] > north.objective_scores["time"]
+    assert later_now.objective_scores["time"] < north.objective_scores["time"]
+
+
+def test_time_score_uses_projected_delivery_time_without_a_deadline() -> None:
+    state = make_state()
+    toward = score_action(state, Action.MOVE_NORTH, ObjectiveWeights())
+    wait = score_action(state, Action.WAIT, ObjectiveWeights())
+    away = score_action(state, Action.MOVE_SOUTH, ObjectiveWeights())
+
+    assert 0.0 <= toward.objective_scores["time"] <= 1.0
+    assert toward.objective_scores["time"] > wait.objective_scores["time"]
+    assert wait.objective_scores["time"] > away.objective_scores["time"]
+
+
+def test_cost_contribution_uses_movement_cost_separately_from_energy() -> None:
+    state = make_state()
+    move = score_action(state, Action.MOVE_EAST, ObjectiveWeights())
+    wait = score_action(state, Action.WAIT, ObjectiveWeights())
+
+    assert move.objective_scores["cost"] != move.objective_scores["energy"]
+    assert move.objective_scores["cost"] < wait.objective_scores["cost"]
+
+
 def test_energy_preference_can_choose_wait_over_a_safe_move() -> None:
     state = make_state()
 

@@ -56,6 +56,21 @@ def test_static_blocked_cell_and_dynamic_collision_are_rejected() -> None:
     assert validate_action(collision, Action.MOVE_NORTH).reason_code == "COLLISION"
 
 
+@pytest.mark.parametrize("kind", [ObstacleKind.STATIC, ObstacleKind.DYNAMIC])
+def test_direct_validation_rejects_every_action_from_an_occupied_robot_state(
+    kind: ObstacleKind,
+) -> None:
+    state = make_state(
+        obstacles=frozenset({Obstacle(Position(1, 1), kind)}),
+    )
+
+    assert all(
+        not validate_action(state, action).safe
+        and validate_action(state, action).reason_code == "COLLISION"
+        for action in Action
+    )
+
+
 def test_movement_requires_energy_above_the_configured_reserve() -> None:
     state = make_state(
         robot=RobotState(position=Position(1, 1), battery=2),
@@ -63,6 +78,29 @@ def test_movement_requires_energy_above_the_configured_reserve() -> None:
     )
 
     result = validate_action(state, Action.MOVE_NORTH)
+
+    assert result.safe is False
+    assert result.reason_code == "INSUFFICIENT_ENERGY"
+
+
+@pytest.mark.parametrize(
+    ("battery", "reserve"),
+    [
+        (float("nan"), 0.0),
+        (5.0, float("nan")),
+        (float("inf"), 0.0),
+        (5.0, float("inf")),
+    ],
+)
+def test_direct_validation_rejects_nonfinite_energy_state(
+    battery: float, reserve: float
+) -> None:
+    state = make_state(
+        robot=RobotState(position=Position(1, 1), battery=battery),
+        battery_reserve=reserve,
+    )
+
+    result = validate_action(state, Action.WAIT)
 
     assert result.safe is False
     assert result.reason_code == "INSUFFICIENT_ENERGY"
