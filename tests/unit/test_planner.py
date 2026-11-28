@@ -1,3 +1,4 @@
+import pytest
 from dataclasses import replace
 
 from negotiating_robot.domain import (
@@ -9,6 +10,7 @@ from negotiating_robot.domain import (
     Task,
     WorldState,
 )
+from negotiating_robot import planner as planner_module
 from negotiating_robot.planner import plan, score_action
 
 
@@ -65,12 +67,40 @@ def test_unsafe_actions_are_traceable_but_never_selectable() -> None:
     assert all(item.safety.safe for item in decision.evaluations if item.action is decision.selected_action)
 
 
-def test_no_safe_action_returns_blocked_without_selection() -> None:
-    state = make_state(width=0)
+def test_blocked_state_preserves_blocked_status_without_selection() -> None:
+    state = make_state(status=PlannerStatus.BLOCKED)
     decision = plan(state, ObjectiveWeights())
 
     assert decision.status is PlannerStatus.BLOCKED
     assert decision.selected_action is None
+
+
+def test_valid_state_has_safe_wait_and_no_safe_candidate_set_blocks(monkeypatch) -> None:
+    state = make_state()
+    assert planner_module.validate_action(state, Action.WAIT).safe is True
+
+    monkeypatch.setattr(
+        planner_module,
+        "generate_candidates",
+        lambda _: (Action.MOVE_NORTH,),
+    )
+    blocked = plan(
+        make_state(robot=RobotState(position=Position(0, 0), battery=5)),
+        ObjectiveWeights(),
+    )
+
+    assert blocked.status is PlannerStatus.BLOCKED
+    assert blocked.selected_action is None
+
+
+def test_trace_mappings_are_immutable() -> None:
+    evaluation = score_action(make_state(), Action.WAIT, ObjectiveWeights())
+    decision = plan(make_state(), ObjectiveWeights())
+
+    with pytest.raises(TypeError):
+        evaluation.objective_scores["energy"] = 0.0
+    with pytest.raises(TypeError):
+        decision.explanation_facts["new_fact"] = True
 
 
 def test_equal_scores_use_action_enum_order() -> None:
@@ -81,3 +111,9 @@ def test_equal_scores_use_action_enum_order() -> None:
 
     assert decision.selected_action is Action.MOVE_NORTH
     assert decision.explanation_facts["tie_break"] == "Action enum order"
+    assert decision.explanation_facts["selected_safety_reason_code"] == "SAFE"
+    assert decision.explanation_facts["selected_objective_scores"] == next(
+        evaluation.objective_scores
+        for evaluation in decision.evaluations
+        if evaluation.action is Action.MOVE_NORTH
+    )

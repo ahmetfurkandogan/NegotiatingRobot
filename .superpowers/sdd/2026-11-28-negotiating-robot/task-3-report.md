@@ -58,3 +58,45 @@ The total is the sum of each contribution multiplied by its corresponding
 - The current one-step domain has no explicit route-cost or human-preference
   fields beyond `ObjectiveWeights`; the planner therefore derives preference
   from energy efficiency until later tasks add richer state or preference data.
+
+## Review fixes
+
+Applied the Task 3 review findings:
+
+1. `plan()` now preserves `PlannerStatus.BLOCKED` and returns no selected
+   action before candidate generation.
+2. `CandidateEvaluation.objective_scores` and
+   `Decision.explanation_facts` are normalized to immutable
+   `MappingProxyType` mappings. Mutation attempts are covered by tests.
+3. The blocked-path tests now use a valid state. They assert that `WAIT` is
+   safe under the current domain constraints, and separately exercise the
+   valid no-safe-candidate branch with a candidate set containing only an
+   unsafe action. This preserves the domain rule that `WAIT` is always safe.
+4. `state.validate()` is evaluated once and its result is reused.
+5. Ready decisions now include `selected_objective_scores` and
+   `selected_safety_reason_code` in structured explanation facts.
+
+### Covering tests
+
+Focused command:
+
+```text
+$ pytest tests/unit/test_planner.py -q
+.......                                                                  [100%]
+7 passed in 0.01s
+```
+
+Full-suite command:
+
+```text
+$ pytest -q
+......................                                                   [100%]
+22 passed in 0.02s
+```
+
+Additional quality command:
+
+```text
+$ git diff --check
+(no output; clean)
+```

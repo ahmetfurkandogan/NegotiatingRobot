@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from typing import Mapping
+from types import MappingProxyType
 
 from .constraints import HardConstraintResult, generate_candidates, validate_action
 from .domain import Action, ObjectiveWeights, PlannerStatus, TaskState, WorldState
@@ -28,6 +29,11 @@ class CandidateEvaluation:
     objective_scores: Mapping[str, float]
     total_score: float
 
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "objective_scores", MappingProxyType(dict(self.objective_scores))
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class Decision:
@@ -37,6 +43,11 @@ class Decision:
     selected_action: Action | None
     evaluations: tuple[CandidateEvaluation, ...]
     explanation_facts: Mapping[str, object]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "explanation_facts", MappingProxyType(dict(self.explanation_facts))
+        )
 
 
 def score_action(
@@ -56,12 +67,21 @@ def score_action(
 
 def plan(state: WorldState, weights: ObjectiveWeights) -> Decision:
     """Return the highest-scoring safe action with enum-order tie-breaking."""
-    if state.validate():
+    if state.status is PlannerStatus.BLOCKED:
         return Decision(
             PlannerStatus.BLOCKED,
             None,
             (),
-            {"state_valid": False, "validation_errors": state.validate()},
+            {"state_valid": True, "state_status": PlannerStatus.BLOCKED.value},
+        )
+
+    validation_errors = state.validate()
+    if validation_errors:
+        return Decision(
+            PlannerStatus.BLOCKED,
+            None,
+            (),
+            {"state_valid": False, "validation_errors": validation_errors},
         )
     if state.task.state is TaskState.DELIVERED:
         return Decision(
@@ -99,6 +119,8 @@ def plan(state: WorldState, weights: ObjectiveWeights) -> Decision:
             "safe_candidate_count": len(safe),
             "selected_score": selected.total_score,
             "tie_break": "Action enum order",
+            "selected_objective_scores": selected.objective_scores,
+            "selected_safety_reason_code": selected.safety.reason_code,
         },
     )
 
