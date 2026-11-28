@@ -119,3 +119,21 @@ def test_all_demo_runs_are_reproducible() -> None:
         assert result.final_state.status is PlannerStatus.COMPLETED
         assert not result.horizon_reached
         assert result.outcome == "COMPLETED"
+
+
+def test_seeded_runs_match_including_actions_states_and_explanation_traces() -> None:
+    for scenario in build_demo_scenarios():
+        first = run_scenario(scenario)
+        second = run_scenario(scenario)
+
+        assert first == second
+        assert first.selected_actions == second.selected_actions
+        assert first.final_state == second.final_state
+        assert first.traces == second.traces
+        assert all(trace.explanation_facts for trace in first.traces)
+        assert all(
+            evaluation.safety.reason_code
+            for trace in first.traces
+            for evaluation in trace.evaluations
+            if not evaluation.safety.safe
+        )

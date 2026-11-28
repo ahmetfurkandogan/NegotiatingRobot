@@ -121,6 +121,54 @@ def test_invalid_action_preserves_exact_previous_state() -> None:
     assert result is state
 
 
+def test_invalid_transitions_preserve_the_exact_previous_state() -> None:
+    cases = (
+        (
+            make_state(robot=RobotState(position=Position(0, 0), battery=5)),
+            Action.MOVE_NORTH,
+        ),
+        (make_state(), Action.DELIVER),
+        (
+            make_state(
+                robot=RobotState(position=Position(1, 1), battery=2),
+                battery_reserve=2,
+            ),
+            Action.MOVE_EAST,
+        ),
+        (
+            make_state(robot=RobotState(position=Position(0, 0), battery=5)),
+            Action.PICKUP,
+        ),
+    )
+
+    for state, action in cases:
+        assert apply_action(state, action) is state
+
+
+def test_valid_actions_never_increase_energy() -> None:
+    state = make_state()
+
+    for action in Action:
+        next_state = apply_action(state, action)
+        assert next_state.robot.battery <= state.robot.battery
+
+
+def test_energy_is_monotonic_across_repeated_cycles() -> None:
+    state = make_state(
+        task=Task(Position(0, 0), Position(4, 4)),
+        robot=RobotState(Position(1, 1), battery=20),
+    )
+    previous_battery = state.robot.battery
+
+    for _ in range(12):
+        result = run_cycle(state, ObjectiveWeights())
+        assert result.state.robot.battery <= previous_battery
+        previous_battery = result.state.robot.battery
+        state = result.state
+        if state.status is not PlannerStatus.READY:
+            break
+
+
 def test_completed_and_blocked_states_do_not_move() -> None:
     completed = make_state(
         status=PlannerStatus.COMPLETED,

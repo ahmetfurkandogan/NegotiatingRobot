@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+import pytest
+
 from negotiating_robot.constraints import generate_candidates, validate_action
 from negotiating_robot.domain import (
     Action,
@@ -111,3 +113,43 @@ def test_safety_gate_rejects_unsafe_action_before_any_objective_preference() -> 
 
     assert safe_actions == (Action.WAIT,)
     assert validate_action(state, Action.MOVE_NORTH).reason_code == "BLOCKED_CELL"
+
+
+@pytest.mark.parametrize(
+    ("state", "action", "expected_reason"),
+    [
+        (
+            make_state(robot=RobotState(position=Position(0, 0), battery=5)),
+            Action.MOVE_NORTH,
+            "OUT_OF_BOUNDS",
+        ),
+        (
+            make_state(
+                obstacles=frozenset({Obstacle(position=Position(1, 0))}),
+            ),
+            Action.MOVE_NORTH,
+            "BLOCKED_CELL",
+        ),
+        (
+            make_state(
+                robot=RobotState(position=Position(1, 1), battery=2),
+                battery_reserve=2,
+            ),
+            Action.MOVE_EAST,
+            "INSUFFICIENT_ENERGY",
+        ),
+        (
+            make_state(robot=RobotState(position=Position(1, 1), battery=5)),
+            Action.DELIVER,
+            "INVALID_TASK_TRANSITION",
+        ),
+    ],
+)
+def test_rejected_candidates_always_expose_a_reason_code(
+    state: WorldState, action: Action, expected_reason: str
+) -> None:
+    result = validate_action(state, action)
+
+    assert result.safe is False
+    assert result.reason_code == expected_reason
+    assert result.reason_code

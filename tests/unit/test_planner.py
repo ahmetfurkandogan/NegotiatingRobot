@@ -4,6 +4,7 @@ from dataclasses import replace
 from negotiating_robot.domain import (
     Action,
     ObjectiveWeights,
+    Obstacle,
     PlannerStatus,
     Position,
     RobotState,
@@ -65,6 +66,63 @@ def test_unsafe_actions_are_traceable_but_never_selectable() -> None:
     assert north.safety.reason_code == "OUT_OF_BOUNDS"
     assert north.action is not decision.selected_action
     assert all(item.safety.safe for item in decision.evaluations if item.action is decision.selected_action)
+
+
+def test_no_unsafe_candidate_can_be_selected() -> None:
+    states = (
+        make_state(robot=RobotState(position=Position(0, 0), battery=5)),
+        make_state(obstacles=frozenset({Obstacle(position=Position(1, 0))})),
+        make_state(
+            robot=RobotState(position=Position(1, 1), battery=2),
+            battery_reserve=2,
+        ),
+    )
+
+    for state in states:
+        decision = plan(state, ObjectiveWeights())
+
+        if decision.selected_action is not None:
+            selected = next(
+                evaluation
+                for evaluation in decision.evaluations
+                if evaluation.action is decision.selected_action
+            )
+            assert selected.safety.safe is True
+        assert all(
+            evaluation.action is not decision.selected_action
+            for evaluation in decision.evaluations
+            if not evaluation.safety.safe
+        )
+
+
+def test_rejected_candidates_have_reason_codes_and_no_objective_trace() -> None:
+    decision = plan(
+        make_state(robot=RobotState(position=Position(0, 0), battery=5)),
+        ObjectiveWeights(),
+    )
+
+    rejected = [evaluation for evaluation in decision.evaluations if not evaluation.safety.safe]
+
+    assert rejected
+    assert all(evaluation.safety.reason_code for evaluation in rejected)
+    assert all(evaluation.objective_scores == {} for evaluation in rejected)
+
+
+def test_selected_action_has_complete_trace_data() -> None:
+    decision = plan(make_state(), ObjectiveWeights())
+
+    assert decision.selected_action is not None
+    selected = next(
+        evaluation
+        for evaluation in decision.evaluations
+        if evaluation.action is decision.selected_action
+    )
+    assert selected.safety.safe is True
+    assert selected.safety.reason_code == "SAFE"
+    assert set(selected.objective_scores) == {
+        "delivery", "time", "energy", "cost", "preference"
+    }
+    assert decision.explanation_facts["selected_objective_scores"] == selected.objective_scores
 
 
 def test_blocked_state_preserves_blocked_status_without_selection() -> None:
