@@ -10,6 +10,7 @@ from negotiating_robot.domain import (
     Position,
     RobotState,
     RobotStatus,
+    Scenario,
     Task,
     TaskState,
     WorldState,
@@ -84,6 +85,30 @@ def test_dynamic_obstacles_advance_deterministically_after_robot_action() -> Non
     assert different_seed.obstacles != moved.obstacles
     assert any(obstacle.kind is ObstacleKind.STATIC and obstacle.position == Position(4, 4)
                for obstacle in moved.obstacles)
+
+
+def test_scenario_seed_propagates_to_initial_state_and_obstacle_transition() -> None:
+    base_state = make_state()
+    first = Scenario("first", base_state, seed=1)
+    second = Scenario("second", base_state, seed=999)
+
+    assert first.initial_state.seed == 1
+    assert second.initial_state.seed == 999
+    first_next = advance_dynamic_obstacles(
+        apply_action(first.initial_state, Action.WAIT)
+    )
+    second_next = advance_dynamic_obstacles(
+        apply_action(second.initial_state, Action.WAIT)
+    )
+    assert first_next.obstacles == frozenset({
+        Obstacle(Position(2, 3), ObstacleKind.DYNAMIC),
+        Obstacle(Position(4, 4), ObstacleKind.STATIC),
+    })
+    assert second_next.obstacles == frozenset({
+        Obstacle(Position(2, 1), ObstacleKind.DYNAMIC),
+        Obstacle(Position(4, 4), ObstacleKind.STATIC),
+    })
+    assert first_next.obstacles != second_next.obstacles
 
 
 def test_invalid_action_preserves_exact_previous_state() -> None:

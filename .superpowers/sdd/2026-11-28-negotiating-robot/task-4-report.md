@@ -134,3 +134,45 @@ $ git diff --check
 compatibility. Scenario construction can populate the new state field when
 the scenario runner is introduced; direct simulator callers can set the
 immutable state seed now.
+
+## Second Review Fix Report
+
+### Status
+
+Closed the remaining scenario-seed propagation finding with the smallest
+ownership change: `Scenario` now normalizes `initial_state.seed` from its own
+`seed` during immutable construction. Simulator interfaces are unchanged.
+
+### Fix and regression coverage
+
+- Added `Scenario.__post_init__()` to replace the initial snapshot with the
+  scenario seed.
+- Added a scenario-level test covering seeds `1` and `999`, their propagated
+  initial-state values, and their explicit expected obstacle positions after
+  one wait/action transition.
+- Preserved the existing exact-position and same-input repeatability tests.
+
+### Covering tests
+
+Focused command:
+
+```text
+$ pytest tests/unit/test_simulator.py -q
+.......                                                                  [100%]
+7 passed in 0.01s
+```
+
+Full command:
+
+```text
+$ pytest -q
+..............................                                           [100%]
+30 passed in 0.01s
+```
+
+Quality command:
+
+```text
+$ git diff --check
+(no output; clean)
+```

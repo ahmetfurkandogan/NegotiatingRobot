@@ -160,3 +160,10 @@ class Scenario:
     initial_state: WorldState
     weights: ObjectiveWeights = ObjectiveWeights()
     seed: int = 0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "initial_state",
+            replace(self.initial_state, seed=self.seed),
+        )
