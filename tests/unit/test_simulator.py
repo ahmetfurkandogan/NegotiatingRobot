@@ -20,6 +20,7 @@ from negotiating_robot.simulator import (
     apply_action,
     run_cycle,
 )
+from negotiating_robot import planner as planner_module
 
 
 def make_state(**changes: object) -> WorldState:
@@ -185,6 +186,29 @@ def test_completed_and_blocked_states_do_not_move() -> None:
     )
     assert completed_result.state.status is PlannerStatus.COMPLETED
     assert completed_result.state.time == completed.time
+
+
+def test_run_cycle_marks_valid_state_blocked_when_all_candidates_are_unsafe(
+    monkeypatch,
+) -> None:
+    state = make_state(robot=RobotState(position=Position(0, 0), battery=5))
+    assert state.validate() == ()
+    monkeypatch.setattr(
+        planner_module,
+        "generate_candidates",
+        lambda _: (Action.MOVE_NORTH,),
+    )
+
+    result = run_cycle(state, ObjectiveWeights())
+
+    assert result.decision.status is PlannerStatus.BLOCKED
+    assert result.decision.selected_action is None
+    assert result.state.status is PlannerStatus.BLOCKED
+    assert result.state.robot.status is RobotStatus.BLOCKED
+    assert result.state.robot.position == state.robot.position
+    assert result.state.robot.battery == state.robot.battery
+    assert result.state.time == state.time
+    assert result.state.step == state.step
 
 
 def test_run_cycle_applies_planned_action_then_obstacle_transition() -> None:

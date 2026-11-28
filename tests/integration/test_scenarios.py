@@ -137,3 +137,31 @@ def test_seeded_runs_match_including_actions_states_and_explanation_traces() -> 
             for evaluation in trace.evaluations
             if not evaluation.safety.safe
         )
+
+
+def test_every_selected_scenario_action_matches_its_complete_evaluation_trace() -> None:
+    for scenario in build_demo_scenarios():
+        result = run_scenario(scenario)
+
+        for decision in result.traces:
+            if decision.selected_action is None:
+                continue
+            matches = [
+                evaluation
+                for evaluation in decision.evaluations
+                if evaluation.action is decision.selected_action
+            ]
+
+            assert len(matches) == 1
+            selected = matches[0]
+            assert selected.safety.safe is True
+            assert selected.safety.reason_code == "SAFE"
+            assert decision.explanation_facts["selected_score"] == selected.total_score
+            assert (
+                decision.explanation_facts["selected_objective_scores"]
+                == selected.objective_scores
+            )
+            assert (
+                decision.explanation_facts["selected_safety_reason_code"]
+                == selected.safety.reason_code
+            )
