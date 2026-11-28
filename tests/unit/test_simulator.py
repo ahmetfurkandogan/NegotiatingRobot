@@ -42,7 +42,7 @@ def test_valid_movement_updates_position_time_step_and_energy() -> None:
     next_state = apply_action(state, Action.MOVE_EAST)
 
     assert next_state.robot.position == Position(2, 1)
-    assert next_state.robot.battery == 4
+    assert next_state.robot.battery == 3.5
     assert next_state.robot.status is RobotStatus.MOVING
     assert next_state.time == 1
     assert next_state.step == 1

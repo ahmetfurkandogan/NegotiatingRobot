@@ -3,6 +3,7 @@
 import argparse
 import json
 from collections.abc import Mapping
+from enum import Enum
 
 from .scenarios import build_demo_scenarios, run_scenario
 
@@ -56,11 +57,15 @@ def main() -> int:
 
 
 def _json_safe(value: object) -> object:
+    if isinstance(value, Enum):
+        return value.value
     if isinstance(value, tuple):
         return [_json_safe(item) for item in value]
     if isinstance(value, Mapping):
         return {key: _json_safe(item) for key, item in value.items()}
-    return value
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    raise TypeError(f"cannot serialize trace value of type {type(value).__name__}")
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ class ScenarioResult:
     scenario: Scenario
     traces: tuple[Decision, ...]
     final_state: WorldState
+    horizon_reached: bool = False
 
     @property
     def decisions(self) -> tuple[Decision, ...]:
@@ -40,6 +41,8 @@ class ScenarioResult:
 
     @property
     def outcome(self) -> str:
+        if self.horizon_reached:
+            return "HORIZON_REACHED"
         return self.final_state.status.value
 
 
@@ -70,11 +73,11 @@ def build_demo_scenarios() -> tuple[Scenario, ...]:
         Scenario(
             name="energy-preference",
             initial_state=_state(
-                robot_position=Position(0, 0),
-                pickup=Position(1, 0),
-                delivery=Position(1, 1),
+                robot_position=Position(1, 1),
+                pickup=Position(2, 0),
+                delivery=Position(2, 0),
             ),
-            weights=ObjectiveWeights(preference=50.0),
+            weights=ObjectiveWeights(delivery=2.0, time=4.0, preference=60.0),
             seed=37,
         ),
     )
@@ -90,9 +93,8 @@ def run_scenario(scenario: Scenario) -> ScenarioResult:
         state = result.state
         if state.status.value in {"COMPLETED", "BLOCKED"}:
             break
-        # The energy-preference demo intentionally demonstrates a safe hold.
-        if result.decision.selected_action is not None and result.decision.selected_action.value == "WAIT":
-            break
+    else:
+        return ScenarioResult(scenario, tuple(traces), state, horizon_reached=True)
     return ScenarioResult(scenario, tuple(traces), state)
 
 

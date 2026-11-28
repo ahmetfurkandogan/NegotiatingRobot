@@ -22,13 +22,13 @@ _MOVEMENT_ACTIONS = frozenset(
     }
 )
 ACTION_ENERGY_COSTS = MappingProxyType({
-    Action.MOVE_NORTH: 1.0,
-    Action.MOVE_SOUTH: 1.0,
+    Action.MOVE_NORTH: 0.5,
+    Action.MOVE_SOUTH: 1.1,
     Action.MOVE_WEST: 1.0,
-    Action.MOVE_EAST: 1.0,
+    Action.MOVE_EAST: 1.5,
     Action.WAIT: 0.0,
-    Action.PICKUP: 1.0,
-    Action.DELIVER: 1.0,
+    Action.PICKUP: 0.5,
+    Action.DELIVER: 0.5,
 })
 
 
