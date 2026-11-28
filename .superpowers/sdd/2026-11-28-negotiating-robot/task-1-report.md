@@ -37,3 +37,48 @@ Implemented Task 1. The repository now has a Python 3.12+ package, an immutable 
 
 - The task brief specifies public type names and behavior but does not prescribe every field name or default. The implementation follows the approved architecture and keeps the model intentionally small. Later tasks should consume these names consistently.
 - The environment reports Python 3.13 during test execution; the package metadata targets the requested Python 3.12+ range.
+
+## Review fixes
+
+Three review findings were fixed in the existing domain layer:
+
+1. `WorldState.__post_init__()` now copies any obstacle iterable into a `frozenset`, so mutating a caller-owned set after snapshot creation cannot change the snapshot.
+2. `WorldState.validate()` now reports `robot battery must cover battery reserve` when battery is below the configured reserve.
+3. `Task.after_pickup()` only accepts `PENDING`, and `Task.after_delivery()` only accepts `PICKED_UP`; invalid lifecycle transitions raise `ValueError`. The task-state test now exercises pickup followed by delivery and covers both invalid orders.
+
+## Review-fix verification
+
+Initial reproduction command and output:
+
+```text
+$ python - <<'PY'
+... mutable obstacle set, battery=1/reserve=2, and invalid task transitions ...
+PY
+external_obstacle_mutation_visible= 1
+reserve_validation= ()
+pending_to_delivery= TaskState.DELIVERED
+delivered_to_pickup= TaskState.PICKED_UP
+```
+
+Covering focused test command and output:
+
+```text
+$ pytest tests/unit/test_domain.py -q
+........                                                                 [100%]
+8 passed in 0.01s
+```
+
+Full test command and output:
+
+```text
+$ pytest -q
+........                                                                 [100%]
+8 passed in 0.01s
+```
+
+Additional review gate:
+
+```text
+$ git diff --check
+(no output; clean)
+```

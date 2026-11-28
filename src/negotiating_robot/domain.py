@@ -73,9 +73,17 @@ class Task:
     deadline: int | None = None
 
     def after_pickup(self) -> "Task":
+        if self.state is not TaskState.PENDING:
+            raise ValueError(
+                f"pickup is only valid for a pending task, not {self.state.value.lower()}"
+            )
         return replace(self, state=TaskState.PICKED_UP)
 
     def after_delivery(self) -> "Task":
+        if self.state is not TaskState.PICKED_UP:
+            raise ValueError(
+                f"delivery is only valid after pickup, not for a {self.state.value.lower()} task"
+            )
         return replace(self, state=TaskState.DELIVERED)
 
 
@@ -110,6 +118,9 @@ class WorldState:
     step: int = 0
     battery_reserve: float = 0.0
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "obstacles", frozenset(self.obstacles))
+
     def validate(self) -> tuple[str, ...]:
         errors: list[str] = []
         if self.width <= 0:
@@ -120,6 +131,8 @@ class WorldState:
             errors.append("robot battery must be non-negative")
         if self.battery_reserve < 0:
             errors.append("battery reserve must be non-negative")
+        if self.robot.battery < self.battery_reserve:
+            errors.append("robot battery must cover battery reserve")
         if self.time < 0:
             errors.append("world time must be non-negative")
         if self.step < 0:
