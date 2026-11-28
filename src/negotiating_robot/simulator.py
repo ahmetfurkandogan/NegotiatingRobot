@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, replace
 
-from .constraints import validate_action
+from .constraints import ACTION_ENERGY_COSTS, validate_action
 from .domain import (
     Action,
     LoadState,
@@ -16,15 +16,6 @@ from .domain import (
 from .planner import Decision, plan
 
 
-_ENERGY_COSTS = {
-    Action.MOVE_NORTH: 1.0,
-    Action.MOVE_SOUTH: 1.0,
-    Action.MOVE_WEST: 1.0,
-    Action.MOVE_EAST: 1.0,
-    Action.WAIT: 0.0,
-    Action.PICKUP: 1.0,
-    Action.DELIVER: 1.0,
-}
 _DIRECTIONS = (
     Action.MOVE_NORTH,
     Action.MOVE_EAST,
@@ -58,27 +49,27 @@ def apply_action(state: WorldState, action: Action) -> WorldState:
         robot = replace(
             robot,
             position=robot.position.move(action),
-            battery=robot.battery - _ENERGY_COSTS[action],
+            battery=robot.battery - ACTION_ENERGY_COSTS[action],
             status=RobotStatus.MOVING,
         )
     elif action is Action.PICKUP:
         robot = replace(
             robot,
-            battery=robot.battery - _ENERGY_COSTS[action],
+            battery=robot.battery - ACTION_ENERGY_COSTS[action],
             load=LoadState.LOADED,
             status=RobotStatus.IDLE,
         )
     elif action is Action.DELIVER:
         robot = replace(
             robot,
-            battery=robot.battery - _ENERGY_COSTS[action],
+            battery=robot.battery - ACTION_ENERGY_COSTS[action],
             load=LoadState.EMPTY,
             status=RobotStatus.COMPLETED,
         )
     else:
         robot = replace(
             robot,
-            battery=robot.battery - _ENERGY_COSTS[action],
+            battery=robot.battery - ACTION_ENERGY_COSTS[action],
             status=RobotStatus.IDLE,
         )
 
@@ -103,9 +94,8 @@ def apply_action(state: WorldState, action: Action) -> WorldState:
 def advance_dynamic_obstacles(state: WorldState) -> WorldState:
     """Advance dynamic obstacles deterministically from the current snapshot.
 
-    The earlier domain API stores no scenario seed on ``WorldState``.  The
-    stable step/position mix below is therefore the reproducible transition
-    key available at this boundary; static obstacles and the robot never move.
+    The seed, step, and position mix is the reproducible transition key;
+    static obstacles and the robot never move.
     """
     if state.status is not PlannerStatus.READY:
         return state
@@ -124,7 +114,9 @@ def advance_dynamic_obstacles(state: WorldState) -> WorldState:
     for obstacle in dynamic:
         start = obstacle.position
         directions = tuple(
-            _DIRECTIONS[(state.step + start.x * 3 + start.y * 5 + offset) % 4]
+            _DIRECTIONS[
+                (state.seed + state.step + start.x * 3 + start.y * 5 + offset) % 4
+            ]
             for offset in range(4)
         )
         destination = start

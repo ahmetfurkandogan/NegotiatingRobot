@@ -117,6 +117,7 @@ class WorldState:
     time: int = 0
     step: int = 0
     battery_reserve: float = 0.0
+    seed: int = 0
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "obstacles", frozenset(self.obstacles))

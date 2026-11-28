@@ -1,6 +1,7 @@
 """Candidate generation and hard safety validation for one planner step."""
 
 from dataclasses import dataclass
+from types import MappingProxyType
 
 from .domain import Action, LoadState, ObstacleKind, Position, TaskState, WorldState
 
@@ -20,7 +21,7 @@ _MOVEMENT_ACTIONS = frozenset(
         Action.MOVE_EAST,
     }
 )
-_ENERGY_COSTS = {
+ACTION_ENERGY_COSTS = MappingProxyType({
     Action.MOVE_NORTH: 1.0,
     Action.MOVE_SOUTH: 1.0,
     Action.MOVE_WEST: 1.0,
@@ -28,7 +29,7 @@ _ENERGY_COSTS = {
     Action.WAIT: 0.0,
     Action.PICKUP: 1.0,
     Action.DELIVER: 1.0,
-}
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,7 +70,7 @@ def validate_action(state: WorldState, action: Action) -> HardConstraintResult:
         if any(obstacle.kind is ObstacleKind.DYNAMIC for obstacle in target_obstacles):
             return HardConstraintResult(False, COLLISION)
 
-    if state.robot.battery - _ENERGY_COSTS[action] < state.battery_reserve:
+    if state.robot.battery - ACTION_ENERGY_COSTS[action] < state.battery_reserve:
         return HardConstraintResult(False, INSUFFICIENT_ENERGY)
 
     if action is Action.PICKUP:

@@ -116,3 +116,15 @@ def test_scenario_contains_immutable_world_and_preferences() -> None:
     assert scenario.initial_state.robot.status is RobotStatus.IDLE
     assert scenario.initial_state.status is PlannerStatus.READY
     assert scenario.seed == 7
+
+
+def test_world_state_carries_optional_deterministic_seed() -> None:
+    state = WorldState(
+        width=3,
+        height=3,
+        robot=RobotState(position=Position(0, 0), battery=4),
+        task=Task(pickup=Position(0, 1), delivery=Position(2, 2)),
+        seed=7,
+    )
+
+    assert state.seed == 7

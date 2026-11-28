@@ -4,20 +4,17 @@ from dataclasses import dataclass
 from typing import Mapping
 from types import MappingProxyType
 
-from .constraints import HardConstraintResult, generate_candidates, validate_action
+from .constraints import (
+    ACTION_ENERGY_COSTS,
+    HardConstraintResult,
+    generate_candidates,
+    validate_action,
+)
 from .domain import Action, ObjectiveWeights, PlannerStatus, TaskState, WorldState
 
 
 OBJECTIVES = ("delivery", "time", "energy", "cost", "preference")
-_ENERGY_COST = {
-    Action.MOVE_NORTH: 1.0,
-    Action.MOVE_SOUTH: 1.0,
-    Action.MOVE_WEST: 1.0,
-    Action.MOVE_EAST: 1.0,
-    Action.WAIT: 0.0,
-    Action.PICKUP: 1.0,
-    Action.DELIVER: 1.0,
-}
+_ENERGY_COST = ACTION_ENERGY_COSTS
 
 
 @dataclass(frozen=True, slots=True)

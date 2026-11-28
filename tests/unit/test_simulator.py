@@ -66,13 +66,22 @@ def test_pickup_and_delivery_update_task_and_load_state() -> None:
 
 
 def test_dynamic_obstacles_advance_deterministically_after_robot_action() -> None:
-    state = make_state()
+    state = make_state(seed=1)
     moved = advance_dynamic_obstacles(apply_action(state, Action.WAIT))
 
-    assert moved.obstacles != state.obstacles
-    assert moved.obstacles == advance_dynamic_obstacles(
-        apply_action(state, Action.WAIT)
-    ).obstacles
+    assert moved.obstacles == frozenset({
+        Obstacle(Position(2, 3), ObstacleKind.DYNAMIC),
+        Obstacle(Position(4, 4), ObstacleKind.STATIC),
+    })
+    assert moved.obstacles == advance_dynamic_obstacles(apply_action(state, Action.WAIT)).obstacles
+    different_seed = advance_dynamic_obstacles(
+        apply_action(replace(state, seed=999), Action.WAIT)
+    )
+    assert different_seed.obstacles == frozenset({
+        Obstacle(Position(2, 1), ObstacleKind.DYNAMIC),
+        Obstacle(Position(4, 4), ObstacleKind.STATIC),
+    })
+    assert different_seed.obstacles != moved.obstacles
     assert any(obstacle.kind is ObstacleKind.STATIC and obstacle.position == Position(4, 4)
                for obstacle in moved.obstacles)
 

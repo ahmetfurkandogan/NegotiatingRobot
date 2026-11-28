@@ -84,3 +84,53 @@ $ git diff --check
   earlier-domain interface change.
 - Generated `__pycache__` directories were already untracked in the working
   tree and were intentionally excluded from the commit.
+
+## Review Fix Report
+
+### Status
+
+Applied the Task 4 review fixes in the follow-up review-fix commit.
+
+### Fixes
+
+- Added optional immutable `seed: int = 0` to `WorldState`.
+- Included `WorldState.seed` in dynamic-obstacle direction selection alongside
+  step and obstacle position.
+- Centralized action energy costs as immutable `ACTION_ENERGY_COSTS` in
+  `constraints.py`; both safety validation, planner scoring, and simulator
+  transitions now consume that table.
+- Replaced implementation-only determinism checks with explicit expected
+  positions for seeds `1` and `999`, plus a differing-seed assertion.
+- Added domain coverage proving a `WorldState` carries an explicit seed.
+
+### Covering tests
+
+Focused command:
+
+```text
+$ pytest tests/unit/test_simulator.py -q
+......                                                                   [100%]
+6 passed in 0.01s
+```
+
+Full command:
+
+```text
+$ pytest -q
+.............................                                            [100%]
+29 passed in 0.02s
+```
+
+Quality command:
+
+```text
+$ git diff --check
+(no output; clean)
+```
+
+### Remaining concern
+
+`Scenario.seed` remains separate from `WorldState.seed` for backward
+compatibility. Scenario construction can populate the new state field when
+the scenario runner is introduced; direct simulator callers can set the
+immutable state seed now.
